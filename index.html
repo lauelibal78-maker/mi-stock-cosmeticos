@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Mi Stock Cosméticos</title>
+<meta name="theme-color" content="#171018">
+<meta name="description" content="Control de stock, ventas y costos para tu negocio de cosméticos">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mi Stock">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#171018;
+  --surface:#1F1620;
+  --card:#271C29;
+  --card-line:#3A2B3B;
+  --berry:#C81E4A;
+  --berry-dim:#7A1230;
+  --gold:#CBA135;
+  --gold-dim:#8A6E24;
+  --cream:#F5EDE6;
+  --muted:#B8A6AE;
+  --good:#4C9A6A;
+  --bad:#C4432B;
+  --radius:18px;
+  font-size:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--cream);font-family:'Inter',sans-serif;overscroll-behavior-y:none;}
+body{display:flex;flex-direction:column;min-height:100dvh;}
+h1,h2,h3{font-family:'Fraunces',serif;font-weight:600;margin:0;}
+.mono{font-family:'JetBrains Mono',monospace;}
+header.app-header{
+  padding:18px 20px 14px;
+  background:linear-gradient(180deg,var(--surface),var(--bg));
+  border-bottom:1px solid var(--card-line);
+  position:sticky;top:0;z-index:20;
+}
+.brand{display:flex;align-items:center;gap:12px;}
+.brand-mark{
+  width:38px;height:38px;border-radius:10px;
+  background:var(--berry);
+  display:flex;align-items:center;justify-content:center;
+  border:2px solid var(--gold);
+  font-family:'Fraunces',serif;font-weight:700;font-size:18px;color:var(--cream);
+  flex-shrink:0;
+}
+.brand h1{font-size:1.3rem;letter-spacing:.2px;}
+.brand p{margin:2px 0 0;font-size:.75rem;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;}
+.alert-strip{
+  margin-top:12px;padding:9px 12px;border-radius:12px;
+  background:rgba(196,67,43,.15);border:1px solid var(--bad);
+  color:#F1B7A8;font-size:.82rem;display:none;align-items:center;gap:8px;
+}
+.alert-strip.show{display:flex;}
+main{flex:1;padding:16px 16px 100px;max-width:640px;margin:0 auto;width:100%;}
+.tab-panel{display:none;animation:fade .18s ease;}
+.tab-panel.active{display:block;}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* Search + toolbar */
+.toolbar{display:flex;gap:8px;margin-bottom:14px;}
+.search-box{
+  flex:1;background:var(--surface);border:1px solid var(--card-line);
+  border-radius:12px;padding:10px 14px;color:var(--cream);font-size:.95rem;
+}
+.search-box::placeholder{color:var(--muted);}
+.icon-btn{
+  background:var(--surface);border:1px solid var(--card-line);color:var(--cream);
+  border-radius:12px;width:42px;height:42px;display:flex;align-items:center;justify-content:center;
+  font-size:1.1rem;flex-shrink:0;
+}
+.btn{
+  border:none;border-radius:12px;padding:12px 18px;font-family:'Inter',sans-serif;
+  font-weight:600;font-size:.92rem;cursor:pointer;display:inline-flex;align-items:center;gap:8px;justify-content:center;
+}
+.btn-primary{background:var(--berry);color:var(--cream);}
+.btn-gold{background:var(--gold);color:#211605;}
+.btn-outline{background:transparent;border:1px solid var(--card-line);color:var(--cream);}
+.btn-good{background:var(--good);color:#0d1f14;}
+.btn-bad{background:var(--bad);color:#2a0e07;}
+.btn-block{width:100%;}
+.btn:disabled{opacity:.4;}
+
+/* Product cards - ledger style */
+.product-card{
+  background:var(--card);border:1px solid var(--card-line);border-radius:var(--radius);
+  padding:12px;display:flex;gap:12px;margin-bottom:10px;position:relative;overflow:hidden;
+}
+.product-card::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--gold);
+}
+.product-card.low::before{background:var(--bad);}
+.thumb{
+  width:56px;height:56px;border-radius:10px;background:var(--surface);
+  display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;border:1px solid var(--card-line);
+}
+.thumb img{width:100%;height:100%;object-fit:cover;}
+.p-info{flex:1;min-width:0;}
+.p-info h3{font-size:1rem;color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.p-info .brand-cat{font-size:.75rem;color:var(--muted);margin-top:2px;}
+.p-meta{display:flex;justify-content:space-between;align-items:flex-end;margin-top:8px;}
+.stock-badge{
+  font-family:'JetBrains Mono',monospace;font-size:.85rem;padding:3px 9px;border-radius:8px;
+  background:rgba(203,161,53,.15);color:var(--gold);border:1px solid var(--gold-dim);
+}
+.stock-badge.low{background:rgba(196,67,43,.18);color:#F1B7A8;border-color:var(--bad);}
+.price-tag{font-family:'JetBrains Mono',monospace;font-size:.9rem;color:var(--cream);}
+.empty-state{text-align:center;padding:50px 20px;color:var(--muted);}
+.empty-state .stamp{
+  width:74px;height:74px;border-radius:50%;border:2px dashed var(--gold-dim);margin:0 auto 14px;
+  display:flex;align-items:center;justify-content:center;font-size:1.8rem;
+}
+
+/* Bottom nav */
+nav.bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;z-index:30;
+  background:var(--surface);border-top:1px solid var(--card-line);
+  display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+}
+nav.bottom-nav button{
+  flex:1;background:none;border:none;color:var(--muted);display:flex;flex-direction:column;
+  align-items:center;gap:3px;padding:8px 2px;font-size:.65rem;font-family:'Inter',sans-serif;font-weight:600;
+  letter-spacing:.2px;
+}
+nav.bottom-nav button .ic{font-size:1.25rem;}
+nav.bottom-nav button.active{color:var(--gold);}
+
+/* Modal */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(10,6,10,.72);z-index:100;
+  display:none;align-items:flex-end;justify-content:center;
+}
+.modal-overlay.show{display:flex;}
+.modal{
+  background:var(--surface);width:100%;max-width:640px;max-height:92dvh;overflow-y:auto;
+  border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));
+  border-top:1px solid var(--card-line);
+}
+.modal-handle{width:40px;height:4px;background:var(--card-line);border-radius:2px;margin:0 auto 14px;}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+.modal-header h2{font-size:1.15rem;}
+.close-x{background:none;border:none;color:var(--muted);font-size:1.3rem;padding:4px;}
+.field{margin-bottom:13px;}
+.field label{display:block;font-size:.78rem;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px;}
+.field input,.field select,.field textarea{
+  width:100%;background:var(--card);border:1px solid var(--card-line);border-radius:10px;
+  padding:11px 13px;color:var(--cream);font-size:.95rem;font-family:'Inter',sans-serif;
+}
+.field-row{display:flex;gap:10px;}
+.field-row .field{flex:1;}
+.photo-row{display:flex;align-items:center;gap:14px;margin-bottom:14px;}
+.photo-preview{
+  width:76px;height:76px;border-radius:14px;background:var(--card);border:1px dashed var(--card-line);
+  display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;color:var(--muted);font-size:1.4rem;
+}
+.photo-preview img{width:100%;height:100%;object-fit:cover;}
+.lookup-status{font-size:.8rem;padding:8px 10px;border-radius:9px;margin-bottom:12px;display:none;}
+.lookup-status.show{display:block;}
+.lookup-status.ok{background:rgba(76,154,106,.15);color:#9fdcb6;border:1px solid var(--good);}
+.lookup-status.warn{background:rgba(203,161,53,.15);color:var(--gold);border:1px solid var(--gold-dim);}
+
+/* Scanner */
+.scan-frame{
+  position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:3/4;
+  border:1px solid var(--card-line);
+}
+#scanVideo{width:100%;height:100%;object-fit:cover;}
+.scan-guide{
+  position:absolute;inset:20% 10%;border:2px solid var(--gold);border-radius:14px;
+  box-shadow:0 0 0 999px rgba(0,0,0,.45);
+}
+.scan-hint{text-align:center;color:var(--muted);font-size:.85rem;margin-top:12px;}
+.scan-manual{margin-top:16px;}
+
+/* Summary */
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px;}
+.stat-card{
+  background:var(--card);border:1px solid var(--card-line);border-radius:16px;padding:14px;
+  position:relative;
+}
+.stat-card .label{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;}
+.stat-card .value{font-family:'JetBrains Mono',monospace;font-size:1.35rem;margin-top:6px;color:var(--cream);}
+.stat-card.accent .value{color:var(--gold);}
+.section-title{font-size:.95rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:22px 0 10px;display:flex;align-items:center;gap:8px;}
+.section-title::after{content:'';flex:1;height:1px;background:var(--card-line);}
+
+/* Movements list = receipt style */
+.receipt{
+  background:var(--card);border:1px solid var(--card-line);border-radius:14px;padding:12px 14px;margin-bottom:8px;
+  display:flex;justify-content:space-between;align-items:center;
+}
+.receipt .rtype{font-size:.68rem;text-transform:uppercase;letter-spacing:.5px;padding:2px 8px;border-radius:6px;font-weight:700;}
+.rtype.venta{background:rgba(200,30,74,.18);color:#F29CB4;}
+.rtype.entrada{background:rgba(76,154,106,.18);color:#9fdcb6;}
+.rtype.salida{background:rgba(196,67,43,.18);color:#F1B7A8;}
+.receipt .rname{font-size:.9rem;margin-top:4px;}
+.receipt .rdate{font-size:.72rem;color:var(--muted);margin-top:2px;}
+.receipt .ramount{font-family:'JetBrains Mono',monospace;text-align:right;font-size:.95rem;}
+
+.fab{
+  position:fixed;bottom:88px;right:18px;z-index:25;width:56px;height:56px;border-radius:50%;
+  background:var(--berry);color:var(--cream);border:none;font-size:1.6rem;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 6px 18px rgba(200,30,74,.4);
+}
+.toast{
+  position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:var(--gold);color:#221706;
+  padding:10px 18px;border-radius:30px;font-size:.85rem;font-weight:600;z-index:200;opacity:0;transition:opacity .25s;
+  pointer-events:none;
+}
+.toast.show{opacity:1;}
+.export-row{display:flex;gap:10px;margin-top:6px;}
+.export-row .btn{flex:1;}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="brand">
+    <div class="brand-mark">M</div>
+    <div>
+      <h1>Mi Stock Cosméticos</h1>
+      <p id="tabSubtitle">Inventario</p>
+    </div>
+  </div>
+  <div class="alert-strip" id="lowStockStrip">⚠️ <span id="lowStockText"></span></div>
+</header>
+
+<main>
+
+  <!-- INVENTARIO -->
+  <section class="tab-panel active" id="tab-inventario">
+    <div class="toolbar">
+      <input class="search-box" id="searchInput" placeholder="Buscar por nombre, marca o código...">
+      <button class="icon-btn" id="btnGoScan" title="Escanear">📷</button>
+    </div>
+    <div id="productList"></div>
+  </section>
+
+  <!-- ESCANEAR -->
+  <section class="tab-panel" id="tab-escanear">
+    <div class="scan-frame" id="scanFrame">
+      <video id="scanVideo" playsinline muted autoplay></video>
+      <div class="scan-guide"></div>
+    </div>
+    <p class="scan-hint" id="scanHint">Apuntá la cámara al código de barras del producto.</p>
+    <div class="scan-manual">
+      <div class="field-row">
+        <div class="field" style="flex:2">
+          <label>O ingresá el código manualmente</label>
+          <input id="manualBarcode" placeholder="7791234567890" inputmode="numeric">
+        </div>
+        <div class="field" style="align-self:flex-end">
+          <button class="btn btn-gold" id="btnManualLookup">Buscar</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VENTAS -->
+  <section class="tab-panel" id="tab-ventas">
+    <div class="toolbar">
+      <input class="search-box" id="saleSearchInput" placeholder="Buscar producto para vender...">
+    </div>
+    <div id="saleProductList"></div>
+    <div class="section-title">Ventas de hoy</div>
+    <div id="todaySalesList"></div>
+  </section>
+
+  <!-- MOVIMIENTOS -->
+  <section class="tab-panel" id="tab-movimientos">
+    <div class="toolbar">
+      <select class="search-box" id="movFilter" style="flex:1">
+        <option value="all">Todos los movimientos</option>
+        <option value="entrada">Entradas</option>
+        <option value="salida">Salidas</option>
+        <option value="venta">Ventas</option>
+      </select>
+    </div>
+    <div id="movementsList"></div>
+  </section>
+
+  <!-- RESUMEN -->
+  <section class="tab-panel" id="tab-resumen">
+    <div class="summary-grid" id="summaryGrid"></div>
+    <div class="section-title">Stock mínimo ⚠️</div>
+    <div id="lowStockList"></div>
+    <div class="section-title">Exportar inventario</div>
+    <div class="export-row">
+      <button class="btn btn-outline" id="btnExportCsv">⬇ CSV</button>
+      <button class="btn btn-outline" id="btnExportJson">⬇ JSON</button>
+    </div>
+  </section>
+
+</main>
+
+<button class="fab" id="fabAdd" title="Nuevo producto">+</button>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-tab="inventario"><span class="ic">📦</span>Inventario</button>
+  <button class="nav-btn" data-tab="escanear"><span class="ic">📷</span>Escanear</button>
+  <button class="nav-btn" data-tab="ventas"><span class="ic">🛒</span>Ventas</button>
+  <button class="nav-btn" data-tab="movimientos"><span class="ic">🔄</span>Movim.</button>
+  <button class="nav-btn" data-tab="resumen"><span class="ic">📊</span>Resumen</button>
+</nav>
+
+<!-- MODAL: Producto (crear/editar) -->
+<div class="modal-overlay" id="productModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <h2 id="productModalTitle">Nuevo producto</h2>
+      <button class="close-x" data-close="productModal">✕</button>
+    </div>
+    <div class="lookup-status" id="lookupStatus"></div>
+    <div class="photo-row">
+      <div class="photo-preview" id="photoPreview">🖼️</div>
+      <div>
+        <input type="file" id="photoInput" accept="image/*" capture="environment" style="display:none">
+        <button class="btn btn-outline" id="btnAddPhoto">📷 Foto del producto</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Código de barras</label>
+      <input id="f_barcode" inputmode="numeric" placeholder="Escaneado o manual">
+    </div>
+    <div class="field">
+      <label>Nombre del producto</label>
+      <input id="f_name" placeholder="Ej: Labial Mate Rojo Pasión">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Marca</label>
+        <input id="f_brand" placeholder="Ej: Natura">
+      </div>
+      <div class="field">
+        <label>Categoría</label>
+        <input id="f_category" placeholder="Ej: Labios">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Precio costo</label>
+        <input id="f_cost" type="number" inputmode="decimal" placeholder="0">
+      </div>
+      <div class="field">
+        <label>Precio venta</label>
+        <input id="f_price" type="number" inputmode="decimal" placeholder="0">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Stock actual</label>
+        <input id="f_stock" type="number" inputmode="numeric" placeholder="0">
+      </div>
+      <div class="field">
+        <label>Stock mínimo</label>
+        <input id="f_minstock" type="number" inputmode="numeric" placeholder="2">
+      </div>
+    </div>
+    <button class="btn btn-primary btn-block" id="btnSaveProduct">Guardar producto</button>
+    <button class="btn btn-bad btn-block" id="btnDeleteProduct" style="margin-top:8px;display:none;">Eliminar producto</button>
+  </div>
+</div>
+
+<!-- MODAL: Detalle rápido tras escaneo -->
+<div class="modal-overlay" id="quickModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <h2 id="quickModalTitle">Producto</h2>
+      <button class="close-x" data-close="quickModal">✕</button>
+    </div>
+    <div id="quickModalBody"></div>
+  </div>
+</div>
+
+<!-- MODAL: Movimiento (entrada / salida / venta) -->
+<div class="modal-overlay" id="movModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <h2 id="movModalTitle">Movimiento</h2>
+      <button class="close-x" data-close="movModal">✕</button>
+    </div>
+    <p class="scan-hint" id="movProductLabel" style="text-align:left;margin-bottom:16px;"></p>
+    <div class="field">
+      <label>Cantidad</label>
+      <input id="mov_qty" type="number" inputmode="numeric" value="1" min="1">
+    </div>
+    <div class="field" id="mov_note_field">
+      <label>Nota (opcional)</label>
+      <input id="mov_note" placeholder="Ej: reposición proveedor / dañado / etc">
+    </div>
+    <div id="mov_total_preview" class="scan-hint" style="text-align:left"></div>
+    <button class="btn btn-primary btn-block" id="btnConfirmMov" style="margin-top:10px;">Confirmar</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------------------------------------------------------
+   MI STOCK COSMÉTICOS — app 100% local (IndexedDB)
+--------------------------------------------------------- */
+const DB_NAME='cosmeticsStockDB', DB_VERSION=1;
+let db;
+
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e)=>{
+      const _db = e.target.result;
+      if(!_db.objectStoreNames.contains('products')){
+        const ps = _db.createObjectStore('products',{keyPath:'id',autoIncrement:true});
+        ps.createIndex('barcode','barcode',{unique:false});
+      }
+      if(!_db.objectStoreNames.contains('movements')){
+        const ms = _db.createObjectStore('movements',{keyPath:'id',autoIncrement:true});
+        ms.createIndex('productId','productId',{unique:false});
+        ms.createIndex('date','date',{unique:false});
+      }
+    };
+    req.onsuccess = (e)=>{ db=e.target.result; resolve(db); };
+    req.onerror = (e)=> reject(e);
+  });
+}
+function tx(store, mode='readonly'){ return db.transaction(store, mode).objectStore(store); }
+function reqPromise(r){ return new Promise((res,rej)=>{ r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+
+async function getAllProducts(){ return reqPromise(tx('products').getAll()); }
+async function getProduct(id){ return reqPromise(tx('products').get(id)); }
+async function addProduct(p){ return reqPromise(tx('products','readwrite').add(p)); }
+async function putProduct(p){ return reqPromise(tx('products','readwrite').put(p)); }
+async function deleteProductDB(id){ return reqPromise(tx('products','readwrite').delete(id)); }
+async function getAllMovements(){ return reqPromise(tx('movements').getAll()); }
+async function addMovement(m){ return reqPromise(tx('movements','readwrite').add(m)); }
+async function findProductByBarcode(code){
+  const all = await getAllProducts();
+  return all.find(p=>p.barcode && p.barcode===code);
+}
+
+/* ---------------- State ---------------- */
+let currentEditId = null;
+let currentQuickProduct = null;
+let currentMovType = null;
+let currentMovProduct = null;
+let pendingPhotoData = null;
+let scannerStream = null;
+let zxingReader = null;
+
+/* ---------------- Utils ---------------- */
+function fmtMoney(n){ return '$' + (Number(n)||0).toLocaleString('es-AR',{maximumFractionDigits:2}); }
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),1800);
+}
+function resizeImageFile(file, maxW=400){
+  return new Promise((resolve)=>{
+    const img = new Image();
+    const reader = new FileReader();
+    reader.onload = e=>{ img.onload=()=>{
+        const scale = Math.min(1, maxW/img.width);
+        const c = document.createElement('canvas');
+        c.width = img.width*scale; c.height = img.height*scale;
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        resolve(c.toDataURL('image/jpeg',0.8));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+function resizeImageFromUrl(url, maxW=400){
+  return new Promise((resolve)=>{
+    const img = new Image();
+    img.crossOrigin='anonymous';
+    img.onload = ()=>{
+      const scale = Math.min(1, maxW/img.width);
+      const c = document.createElement('canvas');
+      c.width = img.width*scale; c.height = img.height*scale;
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      try{ resolve(c.toDataURL('image/jpeg',0.8)); }catch(e){ resolve(null); }
+    };
+    img.onerror = ()=>resolve(null);
+    img.src = url;
+  });
+}
+
+/* ---------------- Tabs ---------------- */
+const tabTitles = {inventario:'Inventario', escanear:'Escanear código', ventas:'Registrar venta', movimientos:'Entradas y salidas', resumen:'Resumen del negocio'};
+document.querySelectorAll('.nav-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=> switchTab(btn.dataset.tab));
+});
+function switchTab(tab){
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active', p.id==='tab-'+tab));
+  document.getElementById('tabSubtitle').textContent = tabTitles[tab];
+  if(tab==='escanear') startScanner(); else stopScanner();
+  if(tab==='inventario') renderInventory();
+  if(tab==='ventas') renderSaleTab();
+  if(tab==='movimientos') renderMovements();
+  if(tab==='resumen') renderSummary();
+}
+document.getElementById('btnGoScan').addEventListener('click', ()=>switchTab('escanear'));
+
+/* ---------------- Modals ---------------- */
+function openModal(id){ document.getElementById(id).classList.add('show'); }
+function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('[data-close]').forEach(b=>{
+  b.addEventListener('click', ()=>closeModal(b.dataset.close));
+});
+document.querySelectorAll('.modal-overlay').forEach(ov=>{
+  ov.addEventListener('click', (e)=>{ if(e.target===ov) ov.classList.remove('show'); });
+});
+
+/* ---------------- Inventory rendering ---------------- */
+async function renderInventory(){
+  const q = (document.getElementById('searchInput').value||'').toLowerCase();
+  const list = document.getElementById('productList');
+  let products = await getAllProducts();
+  products.sort((a,b)=> (a.name||'').localeCompare(b.name||''));
+  if(q){
+    products = products.filter(p=>
+      (p.name||'').toLowerCase().includes(q) ||
+      (p.brand||'').toLowerCase().includes(q) ||
+      (p.barcode||'').toLowerCase().includes(q)
+    );
+  }
+  await updateLowStockStrip(products.length ? products : await getAllProducts());
+  if(products.length===0){
+    list.innerHTML = `<div class="empty-state"><div class="stamp">📦</div>
+      <p>Todavía no cargaste productos.<br>Tocá el botón "+" o escaneá un código para empezar.</p></div>`;
+    return;
+  }
+  list.innerHTML = products.map(p=>{
+    const low = (p.stock <= p.minStock);
+    return `<div class="product-card ${low?'low':''}" data-id="${p.id}">
+      <div class="thumb">${p.photo?`<img src="${p.photo}">`:'🧴'}</div>
+      <div class="p-info">
+        <h3>${escapeHtml(p.name||'Sin nombre')}</h3>
+        <div class="brand-cat">${escapeHtml(p.brand||'—')} · ${escapeHtml(p.category||'—')}</div>
+        <div class="p-meta">
+          <span class="stock-badge ${low?'low':''}">${p.stock} u.</span>
+          <span class="price-tag">${fmtMoney(p.price)}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  list.querySelectorAll('.product-card').forEach(card=>{
+    card.addEventListener('click', ()=> openProductForEdit(Number(card.dataset.id)));
+  });
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+async function updateLowStockStrip(products){
+  const low = products.filter(p=>p.stock<=p.minStock);
+  const strip = document.getElementById('lowStockStrip');
+  if(low.length>0){
+    document.getElementById('lowStockText').textContent = `${low.length} producto(s) con stock mínimo o agotado`;
+    strip.classList.add('show');
+  } else strip.classList.remove('show');
+}
+
+/* ---------------- Product form ---------------- */
+document.getElementById('fabAdd').addEventListener('click', ()=> openProductForm());
+function openProductForm(prefill={}){
+  currentEditId = null;
+  pendingPhotoData = prefill.photo || null;
+  document.getElementById('productModalTitle').textContent = 'Nuevo producto';
+  document.getElementById('btnDeleteProduct').style.display='none';
+  document.getElementById('f_barcode').value = prefill.barcode || '';
+  document.getElementById('f_name').value = prefill.name || '';
+  document.getElementById('f_brand').value = prefill.brand || '';
+  document.getElementById('f_category').value = prefill.category || '';
+  document.getElementById('f_cost').value = prefill.cost || '';
+  document.getElementById('f_price').value = prefill.price || '';
+  document.getElementById('f_stock').value = prefill.stock ?? 0;
+  document.getElementById('f_minstock').value = prefill.minStock ?? 2;
+  updatePhotoPreview();
+  const status = document.getElementById('lookupStatus');
+  status.className='lookup-status'; status.textContent='';
+  openModal('productModal');
+}
+async function openProductForEdit(id){
+  const p = await getProduct(id);
+  if(!p) return;
+  currentEditId = id;
+  pendingPhotoData = p.photo || null;
+  document.getElementById('productModalTitle').textContent = 'Editar producto';
+  document.getElementById('btnDeleteProduct').style.display='block';
+  document.getElementById('f_barcode').value = p.barcode||'';
+  document.getElementById('f_name').value = p.name||'';
+  document.getElementById('f_brand').value = p.brand||'';
+  document.getElementById('f_category').value = p.category||'';
+  document.getElementById('f_cost').value = p.cost||0;
+  document.getElementById('f_price').value = p.price||0;
+  document.getElementById('f_stock').value = p.stock||0;
+  document.getElementById('f_minstock').value = p.minStock||0;
+  updatePhotoPreview();
+  document.getElementById('lookupStatus').className='lookup-status';
+  openModal('productModal');
+}
+function updatePhotoPreview(){
+  const el = document.getElementById('photoPreview');
+  el.innerHTML = pendingPhotoData ? `<img src="${pendingPhotoData}">` : '🖼️';
+}
+document.getElementById('btnAddPhoto').addEventListener('click', ()=> document.getElementById('photoInput').click());
+document.getElementById('photoInput').addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  pendingPhotoData = await resizeImageFile(file);
+  updatePhotoPreview();
+});
+document.getElementById('btnSaveProduct').addEventListener('click', saveProductForm);
+async function saveProductForm(){
+  const name = document.getElementById('f_name').value.trim();
+  if(!name){ showToast('Ponele un nombre al producto'); return; }
+  const p = {
+    barcode: document.getElementById('f_barcode').value.trim(),
+    name,
+    brand: document.getElementById('f_brand').value.trim(),
+    category: document.getElementById('f_category').value.trim(),
+    cost: parseFloat(document.getElementById('f_cost').value)||0,
+    price: parseFloat(document.getElementById('f_price').value)||0,
+    stock: parseInt(document.getElementById('f_stock').value)||0,
+    minStock: parseInt(document.getElementById('f_minstock').value)||0,
+    photo: pendingPhotoData,
+    updatedAt: new Date().toISOString()
+  };
+  if(currentEditId){
+    p.id = currentEditId;
+    await putProduct(p);
+    showToast('Producto actualizado');
+  } else {
+    p.createdAt = new Date().toISOString();
+    await addProduct(p);
+    showToast('Producto guardado');
+  }
+  closeModal('productModal');
+  renderInventory();
+}
+document.getElementById('btnDeleteProduct').addEventListener('click', async ()=>{
+  if(!currentEditId) return;
+  if(!confirm('¿Eliminar este producto del inventario?')) return;
+  await deleteProductDB(currentEditId);
+  closeModal('productModal');
+  renderInventory();
+  showToast('Producto eliminado');
+});
+
+/* ---------------- Barcode scanning (ZXing) ---------------- */
+let zxingLoaded = false;
+function loadZXing(){
+  return new Promise((resolve,reject)=>{
+    if(window.ZXing){ zxingLoaded=true; resolve(); return; }
+    const sources = [
+      'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js',
+      'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js'
+    ];
+    let i = 0;
+    function tryNext(){
+      if(i >= sources.length){ reject(new Error('No se pudo cargar la librería de escaneo (revisá tu conexión a internet)')); return; }
+      const s = document.createElement('script');
+      s.src = sources[i++];
+      s.onload = ()=>{ zxingLoaded=true; resolve(); };
+      s.onerror = tryNext;
+      document.head.appendChild(s);
+    }
+    tryNext();
+  });
+}
+async function startScanner(){
+  const hint = document.getElementById('scanHint');
+  hint.textContent = 'Cargando lector de códigos...';
+  try{
+    await loadZXing();
+  }catch(err){
+    hint.textContent = 'No se pudo cargar el lector (revisá tu conexión a internet) — usá el campo manual de abajo.';
+    return;
+  }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    hint.textContent = 'Este navegador no permite usar la cámara acá. Probá abrir el link directo en Chrome, o usá el campo manual de abajo.';
+    return;
+  }
+  try{
+    hint.textContent = 'Pidiendo acceso a la cámara...';
+    const codeReader = new ZXing.BrowserMultiFormatReader();
+    zxingReader = codeReader;
+    const videoEl = document.getElementById('scanVideo');
+    codeReader.decodeFromVideoDevice(undefined, videoEl, (result, err)=>{
+      if(result){ handleBarcodeDetected(result.getText()); }
+    });
+    hint.textContent = 'Apuntá la cámara al código de barras del producto.';
+  }catch(err){
+    hint.textContent = 'No se pudo acceder a la cámara (' + (err && err.message ? err.message : 'permiso denegado') + '). Revisá los permisos de Chrome para este sitio, o usá el campo manual de abajo.';
+  }
+}
+function stopScanner(){
+  try{ if(zxingReader) zxingReader.reset(); }catch(e){}
+  zxingReader = null;
+}
+let lastScanCode = null, lastScanTime = 0;
+async function handleBarcodeDetected(code){
+  const now = Date.now();
+  if(code===lastScanCode && now-lastScanTime < 3000) return; // avoid duplicate triggers
+  lastScanCode = code; lastScanTime = now;
+  if(navigator.vibrate) navigator.vibrate(80);
+  stopScanner();
+  await processScannedCode(code);
+}
+document.getElementById('btnManualLookup').addEventListener('click', ()=>{
+  const code = document.getElementById('manualBarcode').value.trim();
+  if(code) processScannedCode(code);
+});
+
+async function processScannedCode(code){
+  const existing = await findProductByBarcode(code);
+  if(existing){
+    openQuickView(existing);
+  } else {
+    showToast('Buscando información del producto...');
+    let found = await lookupOpenBeautyFacts(code);
+    openProductForm(Object.assign({barcode:code}, found||{}));
+    if(found){
+      const status = document.getElementById('lookupStatus');
+      status.className='lookup-status show ok';
+      status.textContent = '✓ Encontramos datos del producto automáticamente. Revisá y completá precios y stock.';
+    } else {
+      const status = document.getElementById('lookupStatus');
+      status.className='lookup-status show warn';
+      status.textContent = 'No encontramos este código en la base pública. Completá los datos manualmente.';
+    }
+  }
+}
+async function lookupOpenBeautyFacts(code){
+  try{
+    const res = await fetch(`https://world.openbeautyfacts.org/api/v2/product/${encodeURIComponent(code)}.json`);
+    if(!res.ok) return null;
+    const data = await res.json();
+    if(data.status!==1 || !data.product) return null;
+    const prod = data.product;
+    let photo = null;
+    if(prod.image_url){ photo = await resizeImageFromUrl(prod.image_url); }
+    return {
+      name: prod.product_name || prod.product_name_es || '',
+      brand: prod.brands || '',
+      category: (prod.categories || '').split(',')[0] || '',
+      photo
+    };
+  }catch(e){ return null; }
+}
+
+/* ---------------- Quick view after scan (existing product) ---------------- */
+function openQuickView(p){
+  currentQuickProduct = p;
+  document.getElementById('quickModalTitle').textContent = p.name;
+  const low = p.stock<=p.minStock;
+  document.getElementById('quickModalBody').innerHTML = `
+    <div class="photo-row">
+      <div class="photo-preview">${p.photo?`<img src="${p.photo}">`:'🧴'}</div>
+      <div>
+        <div class="brand-cat">${escapeHtml(p.brand||'—')} · ${escapeHtml(p.category||'—')}</div>
+        <div style="margin-top:6px" class="stock-badge ${low?'low':''}">${p.stock} unidades</div>
+      </div>
+    </div>
+    <div class="field-row" style="margin-bottom:16px">
+      <div class="field"><label>Costo</label><input value="${fmtMoney(p.cost)}" disabled></div>
+      <div class="field"><label>Precio venta</label><input value="${fmtMoney(p.price)}" disabled></div>
+    </div>
+    <div class="export-row" style="margin-bottom:10px">
+      <button class="btn btn-good" id="qv_venta">🛒 Vender</button>
+      <button class="btn btn-outline" id="qv_entrada">↧ Entrada</button>
+      <button class="btn btn-bad" id="qv_salida">↥ Salida</button>
+    </div>
+    <button class="btn btn-outline btn-block" id="qv_edit">✎ Editar producto</button>
+  `;
+  document.getElementById('qv_venta').onclick = ()=>{ closeModal('quickModal'); openMovModal('venta', p); };
+  document.getElementById('qv_entrada').onclick = ()=>{ closeModal('quickModal'); openMovModal('entrada', p); };
+  document.getElementById('qv_salida').onclick = ()=>{ closeModal('quickModal'); openMovModal('salida', p); };
+  document.getElementById('qv_edit').onclick = ()=>{ closeModal('quickModal'); openProductForEdit(p.id); };
+  openModal('quickModal');
+}
+
+/* ---------------- Movement modal (entrada/salida/venta) ---------------- */
+function openMovModal(type, product){
+  currentMovType = type; currentMovProduct = product;
+  const titles = {venta:'Registrar venta', entrada:'Registrar entrada', salida:'Registrar salida'};
+  document.getElementById('movModalTitle').textContent = titles[type];
+  document.getElementById('movProductLabel').textContent = `${product.name} — stock actual: ${product.stock} u.`;
+  document.getElementById('mov_qty').value = 1;
+  document.getElementById('mov_note').value = '';
+  document.getElementById('mov_note_field').style.display = type==='venta' ? 'none' : 'block';
+  updateMovPreview();
+  openModal('movModal');
+}
+document.getElementById('mov_qty').addEventListener('input', updateMovPreview);
+function updateMovPreview(){
+  const qty = parseInt(document.getElementById('mov_qty').value)||0;
+  const preview = document.getElementById('mov_total_preview');
+  if(currentMovType==='venta' && currentMovProduct){
+    const total = qty*currentMovProduct.price;
+    const profit = qty*(currentMovProduct.price-currentMovProduct.cost);
+    preview.textContent = `Total: ${fmtMoney(total)} · Ganancia: ${fmtMoney(profit)}`;
+  } else preview.textContent='';
+}
+document.getElementById('btnConfirmMov').addEventListener('click', async ()=>{
+  const qty = parseInt(document.getElementById('mov_qty').value)||0;
+  if(qty<=0){ showToast('Ingresá una cantidad válida'); return; }
+  const p = currentMovProduct;
+  if((currentMovType==='venta' || currentMovType==='salida') && qty>p.stock){
+    if(!confirm('La cantidad supera el stock actual. ¿Continuar de todas formas?')) return;
+  }
+  let total=0, profit=0;
+  if(currentMovType==='venta'){ total = qty*p.price; profit = qty*(p.price-p.cost); p.stock -= qty; }
+  else if(currentMovType==='salida'){ p.stock -= qty; }
+  else if(currentMovType==='entrada'){ p.stock += qty; }
+  await putProduct(p);
+  await addMovement({
+    productId:p.id, productName:p.name, type:currentMovType, qty,
+    unitPrice: currentMovType==='venta'?p.price:0, total, profit,
+    note: document.getElementById('mov_note').value.trim(),
+    date: new Date().toISOString()
+  });
+  closeModal('movModal');
+  showToast(currentMovType==='venta'?'Venta registrada':'Movimiento registrado');
+  renderInventory(); renderSaleTab(); renderMovements(); renderSummary();
+});
+
+/* ---------------- Ventas tab ---------------- */
+async function renderSaleTab(){
+  const q = (document.getElementById('saleSearchInput').value||'').toLowerCase();
+  let products = await getAllProducts();
+  if(q) products = products.filter(p=> (p.name||'').toLowerCase().includes(q) || (p.barcode||'').includes(q));
+  products.sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const list = document.getElementById('saleProductList');
+  if(products.length===0){
+    list.innerHTML = `<div class="empty-state"><div class="stamp">🛒</div><p>No hay productos que coincidan.</p></div>`;
+  } else {
+    list.innerHTML = products.slice(0,30).map(p=>`
+      <div class="product-card" data-id="${p.id}" style="cursor:pointer">
+        <div class="thumb">${p.photo?`<img src="${p.photo}">`:'🧴'}</div>
+        <div class="p-info">
+          <h3>${escapeHtml(p.name)}</h3>
+          <div class="brand-cat">Stock: ${p.stock} u.</div>
+          <div class="p-meta"><span class="price-tag">${fmtMoney(p.price)}</span><span class="btn btn-good" style="padding:6px 12px;font-size:.8rem">Vender</span></div>
+        </div>
+      </div>`).join('');
+    list.querySelectorAll('.product-card').forEach(card=>{
+      card.addEventListener('click', async ()=>{
+        const p = await getProduct(Number(card.dataset.id));
+        openMovModal('venta', p);
+      });
+    });
+  }
+  const movs = (await getAllMovements()).filter(m=>m.type==='venta' && m.date.slice(0,10)===todayStr());
+  movs.sort((a,b)=> b.date.localeCompare(a.date));
+  const salesList = document.getElementById('todaySalesList');
+  salesList.innerHTML = movs.length ? movs.map(renderReceiptRow).join('') :
+    `<p class="scan-hint" style="text-align:left">Todavía no registraste ventas hoy.</p>`;
+}
+document.getElementById('searchInput').addEventListener('input', renderInventory);
+document.getElementById('saleSearchInput').addEventListener('input', renderSaleTab);
+
+/* ---------------- Movimientos tab ---------------- */
+function renderReceiptRow(m){
+  const sign = m.type==='entrada' ? '+' : '−';
+  const amount = m.type==='venta' ? fmtMoney(m.total) : `${sign}${m.qty} u.`;
+  const d = new Date(m.date);
+  const dateStr = d.toLocaleDateString('es-AR') + ' ' + d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+  return `<div class="receipt">
+    <div>
+      <span class="rtype ${m.type}">${m.type}</span>
+      <div class="rname">${escapeHtml(m.productName)} ${m.type!=='venta'?`· ${m.qty} u.`:''}</div>
+      <div class="rdate">${dateStr}${m.note?' · '+escapeHtml(m.note):''}</div>
+    </div>
+    <div class="ramount">${amount}</div>
+  </div>`;
+}
+async function renderMovements(){
+  const filter = document.getElementById('movFilter').value;
+  let movs = await getAllMovements();
+  if(filter!=='all') movs = movs.filter(m=>m.type===filter);
+  movs.sort((a,b)=> b.date.localeCompare(a.date));
+  const list = document.getElementById('movementsList');
+  list.innerHTML = movs.length ? movs.map(renderReceiptRow).join('') :
+    `<div class="empty-state"><div class="stamp">🔄</div><p>Sin movimientos registrados todavía.</p></div>`;
+}
+document.getElementById('movFilter').addEventListener('change', renderMovements);
+
+/* ---------------- Resumen tab ---------------- */
+async function renderSummary(){
+  const products = await getAllProducts();
+  const movs = await getAllMovements();
+  const totalUnits = products.reduce((s,p)=>s+(p.stock||0),0);
+  const valorCosto = products.reduce((s,p)=>s+(p.stock||0)*(p.cost||0),0);
+  const valorVenta = products.reduce((s,p)=>s+(p.stock||0)*(p.price||0),0);
+  const today = todayStr();
+  const monthPrefix = today.slice(0,7);
+  const ventasHoy = movs.filter(m=>m.type==='venta' && m.date.slice(0,10)===today);
+  const ventasMes = movs.filter(m=>m.type==='venta' && m.date.slice(0,7)===monthPrefix);
+  const ingresosHoy = ventasHoy.reduce((s,m)=>s+m.total,0);
+  const gananciaHoy = ventasHoy.reduce((s,m)=>s+m.profit,0);
+  const ingresosMes = ventasMes.reduce((s,m)=>s+m.total,0);
+  const gananciaMes = ventasMes.reduce((s,m)=>s+m.profit,0);
+  const lowStock = products.filter(p=>p.stock<=p.minStock);
+
+  document.getElementById('summaryGrid').innerHTML = `
+    <div class="stat-card"><div class="label">Productos</div><div class="value">${products.length}</div></div>
+    <div class="stat-card"><div class="label">Unidades en stock</div><div class="value">${totalUnits}</div></div>
+    <div class="stat-card"><div class="label">Valor stock (costo)</div><div class="value">${fmtMoney(valorCosto)}</div></div>
+    <div class="stat-card accent"><div class="label">Valor stock (venta)</div><div class="value">${fmtMoney(valorVenta)}</div></div>
+    <div class="stat-card"><div class="label">Ventas de hoy</div><div class="value">${fmtMoney(ingresosHoy)}</div></div>
+    <div class="stat-card accent"><div class="label">Ganancia de hoy</div><div class="value">${fmtMoney(gananciaHoy)}</div></div>
+    <div class="stat-card"><div class="label">Ventas del mes</div><div class="value">${fmtMoney(ingresosMes)}</div></div>
+    <div class="stat-card accent"><div class="label">Ganancia del mes</div><div class="value">${fmtMoney(gananciaMes)}</div></div>
+  `;
+  const lowList = document.getElementById('lowStockList');
+  lowList.innerHTML = lowStock.length ? lowStock.map(p=>`
+    <div class="product-card low" data-id="${p.id}">
+      <div class="thumb">${p.photo?`<img src="${p.photo}">`:'🧴'}</div>
+      <div class="p-info"><h3>${escapeHtml(p.name)}</h3>
+      <div class="p-meta"><span class="stock-badge low">${p.stock} / mín. ${p.minStock}</span></div></div>
+    </div>`).join('') : `<p class="scan-hint" style="text-align:left">Todo el stock está en buen nivel. 🎉</p>`;
+  lowList.querySelectorAll('.product-card').forEach(card=>{
+    card.addEventListener('click', ()=> openProductForEdit(Number(card.dataset.id)));
+  });
+}
+
+/* ---------------- Export ---------------- */
+function downloadBlob(content, filename, mime){
+  const blob = new Blob([content], {type:mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url), 2000);
+}
+document.getElementById('btnExportCsv').addEventListener('click', async ()=>{
+  const products = await getAllProducts();
+  const header = ['Codigo de barras','Nombre','Marca','Categoria','Stock','Stock minimo','Precio costo','Precio venta','Valor stock (costo)','Valor stock (venta)'];
+  const rows = products.map(p=>[
+    p.barcode||'', p.name||'', p.brand||'', p.category||'', p.stock||0, p.minStock||0,
+    (p.cost||0).toFixed(2), (p.price||0).toFixed(2),
+    ((p.stock||0)*(p.cost||0)).toFixed(2), ((p.stock||0)*(p.price||0)).toFixed(2)
+  ]);
+  const csv = [header, ...rows].map(r=> r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  downloadBlob('\uFEFF'+csv, `inventario-cosmeticos-${todayStr()}.csv`, 'text/csv;charset=utf-8');
+  showToast('CSV exportado');
+});
+document.getElementById('btnExportJson').addEventListener('click', async ()=>{
+  const products = await getAllProducts();
+  downloadBlob(JSON.stringify(products,null,2), `inventario-cosmeticos-${todayStr()}.json`, 'application/json');
+  showToast('JSON exportado');
+});
+
+/* ---------------- Service worker ---------------- */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+  });
+}
+
+/* ---------------- Init ---------------- */
+(async function init(){
+  await openDB();
+  renderInventory();
+  renderSummary();
+})();
+</script>
+</body>
+</html>
